@@ -1,0 +1,188 @@
+@page "/products"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@inject IProductService ProductService
+@inject NavigationManager Navigation
+
+<PageTitle>Товары - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="page-title">Каталог товаров</h1>
+        </div>
+    </div>
+    
+    <div class="products-header">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="search-container">
+                    <div class="input-group">
+                        <input type="text" class="form-control" placeholder="Поиск товаров..." 
+                               @bind="searchTerm" @bind:event="oninput" @onkeyup="HandleSearch" />
+                        <button class="btn btn-primary" @onclick="PerformSearch">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="currency-selector">
+                    <label for="currency" class="form-label">Валюта:</label>
+                    <select id="currency" class="form-select" @bind="selectedCurrency" @onchange="HandleCurrencyChange">
+                        <option value="RUB">RUB (₽)</option>
+                        <option value="USD">USD ($)</option>
+                        <option value="EUR">EUR (€)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    @if (products == null)
+    {
+        <div class="products-loading">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+    }
+    else if (!products.Any())
+    {
+        <div class="products-empty">
+            <h4>Товары не найдены</h4>
+            <p>Попробуйте изменить поисковый запрос</p>
+        </div>
+    }
+    else
+    {
+        <div class="products-grid">
+            <div class="row">
+                @foreach (var product in products)
+                {
+                    <div class="col-md-4 mb-4">
+                        <div class="product-card">
+                            <div class="product-image">
+                                <img src="@product.ImageUrl" alt="@product.Name" class="img-fluid" />
+                            </div>
+                            <div class="product-info">
+                                <h5 class="product-title">@product.Name</h5>
+                                <p class="product-description">@product.Description</p>
+                                <div class="product-rating">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        if (i <= product.Rating)
+                                        {
+                                            <i class="fas fa-star text-warning"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="far fa-star text-muted"></i>
+                                        }
+                                    }
+                                    <span class="rating-count">(@product.RatingCount)</span>
+                                </div>
+                                <div class="product-price">
+                                    <span class="price">@GetFormattedPrice(product.Price, product.Currency)</span>
+                                </div>
+                                <div class="product-actions">
+                                    <button class="btn btn-outline-primary me-2" @onclick="() => ViewProduct(product.Id)">
+                                        Подробнее
+                                    </button>
+                                    <button class="btn btn-primary" @onclick="() => AddToCart(product.Id)">
+                                        <i class="fas fa-shopping-cart"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private IEnumerable<ProductDto>? products;
+    private string searchTerm = string.Empty;
+    private string selectedCurrency = "RUB";
+    private Timer? searchTimer;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProducts();
+    }
+    
+    private async Task LoadProducts()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(searchTerm))
+            {
+                products = await ProductService.GetAllProductsAsync();
+            }
+            else
+            {
+                products = await ProductService.SearchProductsAsync(searchTerm);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки товаров: {ex.Message}");
+        }
+    }
+    
+    private void HandleSearch()
+    {
+        // Отменяем предыдущий таймер
+        searchTimer?.Dispose();
+        
+        // Создаем новый таймер для отложенного поиска
+        searchTimer = new Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                await LoadProducts();
+                StateHasChanged();
+            });
+        }, null, 500, Timeout.Infinite);
+    }
+    
+    private async Task PerformSearch()
+    {
+        await LoadProducts();
+    }
+    
+    private void HandleCurrencyChange()
+    {
+        // TODO: Реализовать конвертацию валют
+        Console.WriteLine($"Изменена валюта на: {selectedCurrency}");
+    }
+    
+    private void ViewProduct(int productId)
+    {
+        Navigation.NavigateTo($"/product/{productId}");
+    }
+    
+    private void AddToCart(int productId)
+    {
+        // TODO: Реализовать добавление в корзину
+        Console.WriteLine($"Добавлено в корзину товар ID: {productId}");
+    }
+    
+    private string GetFormattedPrice(decimal price, string currency)
+    {
+        return currency switch
+        {
+            "RUB" => $"{price:C}",
+            "USD" => $"${price:F2}",
+            "EUR" => $"€{price:F2}",
+            _ => $"{price:F2} {currency}"
+        };
+    }
+    
+    public void Dispose()
+    {
+        searchTimer?.Dispose();
+    }
+}

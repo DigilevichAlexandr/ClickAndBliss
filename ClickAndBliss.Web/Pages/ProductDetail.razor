@@ -1,0 +1,470 @@
+@page "/product/{ProductId:int}"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@using ClickAndBliss.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IProductService ProductService
+@inject CartService CartService
+@inject CurrencyService CurrencyService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ILogger<ProductDetail> Logger
+
+<PageTitle>@(product?.Name ?? "Товар") - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    @if (product == null)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="product-image-container">
+                    <img src="@product.ImageUrl" alt="@product.Name" class="product-main-image" />
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="product-info">
+                    <h1 class="product-title">@product.Name</h1>
+                    
+                    <div class="product-rating mb-3">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            if (i <= product.Rating)
+                            {
+                                <i class="fas fa-star text-warning"></i>
+                            }
+                            else
+                            {
+                                <i class="far fa-star text-muted"></i>
+                            }
+                        }
+                        <span class="rating-count ms-2">@product.Rating из 5 (@product.RatingCount отзывов)</span>
+                    </div>
+                    
+                    <div class="product-price mb-4">
+                        <span class="price">@product.Price.ToString("C")</span>
+                        <span class="currency">@product.Currency</span>
+                    </div>
+                    
+                    <div class="product-description mb-4">
+                        <h5>Описание</h5>
+                        <p>@product.Description</p>
+                    </div>
+                    
+                    <div class="product-actions mb-4">
+                        <div class="quantity-selector mb-3">
+                            <label class="form-label">Количество:</label>
+                            <div class="input-group" style="max-width: 150px;">
+                                <button class="btn btn-outline-secondary" @onclick="() => UpdateQuantity(-1)">
+                                    <i class="fas fa-minus"></i>
+                                </button>
+                                <input type="number" class="form-control text-center" @bind="quantity" min="1" />
+                                <button class="btn btn-outline-secondary" @onclick="() => UpdateQuantity(1)">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <button class="btn btn-primary btn-lg w-100" @onclick="AddToCart" disabled="@isProcessing">
+                            @if (isProcessing)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                <span>Добавление...</span>
+                            }
+                            else
+                            {
+                                <i class="fas fa-shopping-cart me-2"></i>
+                                <span>Добавить в корзину</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Отзывы и рейтинг -->
+        <div class="reviews-section mt-5">
+            <div class="row">
+                <div class="col-12">
+                    <h3 class="section-title">Отзывы покупателей</h3>
+                    
+                    @if (reviews == null)
+                    {
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Загрузка...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (!reviews.Any())
+                    {
+                        <div class="text-center">
+                            <p class="text-muted">Пока нет отзывов. Будьте первым!</p>
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var review in reviews)
+                        {
+                            <div class="review-item">
+                                <div class="review-header">
+                                    <div class="review-author">@review.UserName</div>
+                                    <div class="review-date">@review.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                </div>
+                                <div class="review-rating">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        if (i <= review.Rating)
+                                        {
+                                            <i class="fas fa-star text-warning"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="far fa-star text-muted"></i>
+                                        }
+                                    }
+                                </div>
+                                <div class="review-text">@review.Comment</div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+        
+        <!-- Форма добавления отзыва -->
+        <div class="add-review-section mt-5">
+            <div class="row">
+                <div class="col-12">
+                    <h4>Добавить отзыв</h4>
+                    <div class="review-form">
+                        <div class="mb-3">
+                            <label class="form-label">Ваша оценка:</label>
+                            <div class="rating-input">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    var starIndex = i;
+                                    <i class="far fa-star rating-star @(starIndex <= newReviewRating ? "text-warning" : "text-muted")" 
+                                       @onclick="() => SetRating(starIndex)" 
+                                       style="cursor: pointer; font-size: 1.5rem; margin-right: 5px;"></i>
+                                }
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Комментарий:</label>
+                            <textarea class="form-control" rows="4" @bind="newReviewComment" 
+                                      placeholder="Поделитесь своими впечатлениями о товаре..."></textarea>
+                        </div>
+                        
+                        <button class="btn btn-outline-primary" @onclick="SubmitReview" disabled="@isSubmittingReview">
+                            @if (isSubmittingReview)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                <span>Отправка...</span>
+                            }
+                            else
+                            {
+                                <span>Отправить отзыв</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int ProductId { get; set; }
+    
+    private ProductDto? product;
+    private IEnumerable<ProductReviewDto>? reviews;
+    private int quantity = 1;
+    private bool isProcessing = false;
+    private bool isSubmittingReview = false;
+    private int newReviewRating = 0;
+    private string newReviewComment = string.Empty;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProduct();
+        await LoadReviews();
+    }
+    
+    private async Task LoadProduct()
+    {
+        try
+        {
+            product = await ProductService.GetProductByIdAsync(ProductId);
+            if (product == null)
+            {
+                Navigation.NavigateTo("/products");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка загрузки товара");
+        }
+    }
+    
+    private async Task LoadReviews()
+    {
+        try
+        {
+            // TODO: Реализовать загрузку отзывов
+            reviews = new List<ProductReviewDto>();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка загрузки отзывов");
+        }
+    }
+    
+    private void UpdateQuantity(int change)
+    {
+        var newQuantity = quantity + change;
+        if (newQuantity >= 1)
+        {
+            quantity = newQuantity;
+        }
+    }
+    
+    private async Task AddToCart()
+    {
+        if (product == null) return;
+        
+        isProcessing = true;
+        try
+        {
+            // Временно используем ID пользователя 1 для демонстрации
+            var userId = 1;
+            await CartService.AddToCartAsync(userId, product.Id, quantity);
+            
+            // Показываем уведомление об успехе
+            // TODO: Добавить toast уведомления
+            
+            // Перенаправляем в корзину
+            Navigation.NavigateTo("/cart");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка добавления в корзину");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+    
+    private void SetRating(int rating)
+    {
+        newReviewRating = rating;
+    }
+    
+    private async Task SubmitReview()
+    {
+        if (newReviewRating == 0 || string.IsNullOrWhiteSpace(newReviewComment))
+        {
+            return;
+        }
+        
+        isSubmittingReview = true;
+        try
+        {
+            // TODO: Реализовать отправку отзыва
+            // await ProductService.AddReviewAsync(ProductId, newReviewRating, newReviewComment);
+            
+            // Сбрасываем форму
+            newReviewRating = 0;
+            newReviewComment = string.Empty;
+            
+            // Перезагружаем отзывы
+            await LoadReviews();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Ошибка отправки отзыва");
+        }
+        finally
+        {
+            isSubmittingReview = false;
+        }
+    }
+}
+
+<style>
+.product-image-container {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.product-main-image {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--border-radius);
+}
+
+.product-info {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+    height: fit-content;
+}
+
+.product-title {
+    color: var(--dark-color);
+    margin-bottom: 20px;
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.product-rating {
+    display: flex;
+    align-items: center;
+}
+
+.product-rating .fas,
+.product-rating .far {
+    font-size: 1.2rem;
+}
+
+.rating-count {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.product-price {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.price {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.currency {
+    font-size: 1.2rem;
+    color: #666;
+}
+
+.product-description h5 {
+    color: var(--dark-color);
+    margin-bottom: 15px;
+    font-weight: 600;
+}
+
+.product-description p {
+    color: #666;
+    line-height: 1.6;
+}
+
+.quantity-selector .input-group {
+    max-width: 150px;
+}
+
+.quantity-selector input {
+    text-align: center;
+    font-weight: 600;
+}
+
+.reviews-section {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+}
+
+.reviews-section .section-title {
+    color: var(--dark-color);
+    margin-bottom: 30px;
+    font-size: 1.8rem;
+    font-weight: 600;
+}
+
+.review-item {
+    background: rgb(230, 185, 24);
+    border-radius: var(--border-radius);
+    padding: 20px;
+    margin-bottom: 20px;
+    border-left: 4px solid var(--primary-color);
+}
+
+.review-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.review-author {
+    font-weight: 600;
+    color: var(--dark-color);
+}
+
+.review-date {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.review-rating {
+    margin-bottom: 10px;
+}
+
+.review-rating .fas,
+.review-rating .far {
+    font-size: 1.1rem;
+}
+
+.review-text {
+    color: #555;
+    line-height: 1.6;
+}
+
+.add-review-section {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+}
+
+.add-review-section h4 {
+    color: var(--dark-color);
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+.rating-input .rating-star:hover {
+    transform: scale(1.1);
+    transition: transform 0.2s ease;
+}
+
+@@media (max-width: 992px) {
+    .product-info {
+        margin-top: 30px;
+    }
+    
+    .product-title {
+        font-size: 2rem;
+    }
+    
+    .price {
+        font-size: 2rem;
+    }
+}
+</style>

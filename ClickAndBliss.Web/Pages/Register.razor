@@ -1,0 +1,118 @@
+@page "/register"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@inject IUserService UserService
+@inject NavigationManager Navigation
+
+<PageTitle>Регистрация - Click&Bliss</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="text-center">Регистрация</h3>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="registerModel" OnValidSubmit="HandleRegister">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">Email *</label>
+                                    <InputText id="email" class="form-control" @bind="registerModel.Email" />
+                                    <ValidationMessage For="@(() => registerModel.Email)" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="phone" class="form-label">Номер телефона</label>
+                                    <InputText id="phone" class="form-control" @bind="registerModel.PhoneNumber" placeholder="+7 (999) 123-67" />
+                                    <ValidationMessage For="@(() => registerModel.PhoneNumber)" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="firstName" class="form-label">Имя *</label>
+                                    <InputText id="firstName" class="form-control" @bind="registerModel.FirstName" />
+                                    <ValidationMessage For="@(() => registerModel.FirstName)" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="lastName" class="form-label">Фамилия *</label>
+                                    <InputText id="lastName" class="form-control" @bind="registerModel.LastName" />
+                                    <ValidationMessage For="@(() => registerModel.LastName)" />
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Пароль *</label>
+                            <InputText type="password" id="password" class="form-control" @bind="registerModel.Password" />
+                            <ValidationMessage For="@(() => registerModel.Password)" />
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@isProcessing">
+                                @if (isProcessing)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <span>Регистрация...</span>
+                                }
+                                else
+                                {
+                                    <span>Зарегистрироваться</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                    
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger mt-3" role="alert">
+                            @errorMessage
+                        </div>
+                    }
+                    
+                    <div class="text-center mt-3">
+                        <p>Уже есть аккаунт? <a href="/login">Войти</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterUserDto registerModel = new();
+    private bool isProcessing = false;
+    private string errorMessage = string.Empty;
+    
+    private async Task HandleRegister()
+    {
+        isProcessing = true;
+        errorMessage = string.Empty;
+        
+        try
+        {
+            var userId = await UserService.RegisterUserAsync(registerModel);
+            Console.WriteLine($"Пользователь зарегистрирован с ID: {userId}");
+            
+            // Перенаправляем на страницу входа
+            Navigation.NavigateTo("/login");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка регистрации: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

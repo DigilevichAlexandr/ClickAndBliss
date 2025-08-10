@@ -1,0 +1,898 @@
+@page "/profile"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@using ClickAndBliss.Web.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IUserService UserService
+@inject IOrderService OrderService
+@inject CartService CartService
+@inject CurrencyService CurrencyService
+@inject NavigationManager Navigation
+@attribute [Authorize]
+
+<PageTitle>Профиль - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="section-title">Мой профиль</h1>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Боковая панель -->
+        <div class="col-lg-3">
+            <div class="profile-sidebar">
+                <div class="user-info">
+                    <div class="user-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <h4 class="user-name">@(user?.FirstName ?? "Пользователь") @(user?.LastName ?? "")</h4>
+                    <p class="user-email">@(user?.Email ?? "email@example.com")</p>
+                </div>
+                
+                <nav class="profile-nav">
+                    <a href="#profile" class="nav-link active" @onclick="() => SetActiveTab('profile')">
+                        <i class="fas fa-user me-2"></i>
+                        Личные данные
+                    </a>
+                    <a href="#orders" class="nav-link" @onclick="() => SetActiveTab('orders')">
+                        <i class="fas fa-shopping-bag me-2"></i>
+                        Мои заказы
+                    </a>
+                    <a href="#addresses" class="nav-link" @onclick="() => SetActiveTab('addresses')">
+                        <i class="fas fa-map-marker-alt me-2"></i>
+                        Адреса доставки
+                    </a>
+                    <a href="#settings" class="nav-link" @onclick="() => SetActiveTab('settings')">
+                        <i class="fas fa-cog me-2"></i>
+                        Настройки
+                    </a>
+                </nav>
+            </div>
+        </div>
+        
+        <!-- Основной контент -->
+        <div class="col-lg-9">
+            <!-- Личные данные -->
+            @if (activeTab == "profile")
+            {
+                <div class="profile-content">
+                    <h3 class="content-title">
+                        <i class="fas fa-user me-2"></i>
+                        Личные данные
+                    </h3>
+                    
+                    <div class="profile-form">
+                        <form @onsubmit="UpdateProfile">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Имя *</label>
+                                    <input type="text" class="form-control" @bind="profileForm.FirstName" required />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Фамилия *</label>
+                                    <input type="text" class="form-control" @bind="profileForm.LastName" required />
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Email *</label>
+                                    <input type="email" class="form-control" @bind="profileForm.Email" required />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Телефон</label>
+                                    <input type="tel" class="form-control" @bind="profileForm.Phone" />
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Дата рождения</label>
+                                <input type="date" class="form-control" @bind="profileForm.BirthDate" />
+                            </div>
+                            
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary" disabled="@isUpdating">
+                                    @if (isUpdating)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                        <span>Сохранение...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Сохранить изменения</span>
+                                    }
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+            
+            <!-- Мои заказы -->
+            @if (activeTab == "orders")
+            {
+                <div class="profile-content">
+                    <h3 class="content-title">
+                        <i class="fas fa-shopping-bag me-2"></i>
+                        Мои заказы
+                    </h3>
+                    
+                    @if (orders == null)
+                    {
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Загрузка...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (!orders.Any())
+                    {
+                        <div class="empty-orders">
+                            <i class="fas fa-shopping-bag fa-3x text-muted mb-3"></i>
+                            <h4>У вас пока нет заказов</h4>
+                            <p class="text-muted">Сделайте свой первый заказ и он появится здесь</p>
+                            <button class="btn btn-primary" @onclick="() => Navigation.NavigateTo('/products')">
+                                Перейти к товарам
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="orders-list">
+                            @foreach (var order in orders)
+                            {
+                                <div class="order-card">
+                                    <div class="order-header">
+                                        <div class="order-info">
+                                            <h5 class="order-number">Заказ #@order.Id</h5>
+                                            <span class="order-date">@order.OrderDate.ToString("dd.MM.yyyy HH:mm")</span>
+                                        </div>
+                                        <div class="order-status">
+                                            <span class="status-badge status-@order.Status.ToLower()">
+                                                @GetStatusText(order.Status)
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="order-items">
+                                        @if (order.OrderItems != null && order.OrderItems.Any())
+                                        {
+                                            @foreach (var item in order.OrderItems.Take(3))
+                                            {
+                                                <div class="order-item">
+                                                    <img src="@(item.Product?.ImageUrl ?? "/images/placeholder.jpg")" 
+                                                         alt="@item.Product?.Name" class="item-image" />
+                                                    <div class="item-details">
+                                                        <div class="item-name">@item.Product?.Name</div>
+                                                        <div class="item-quantity">@item.Quantity шт.</div>
+                                                    </div>
+                                                    <div class="item-price">@item.UnitPrice.ToString("C")</div>
+                                                </div>
+                                            }
+                                            
+                                            @if (order.OrderItems.Count > 3)
+                                            {
+                                                <div class="more-items">
+                                                    <span>И еще @(order.OrderItems.Count - 3) товар(ов)</span>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                    
+                                    <div class="order-footer">
+                                        <div class="order-total">
+                                            <span>Итого:</span>
+                                            <span class="total-amount">@order.TotalAmount.ToString("C")</span>
+                                        </div>
+                                        <div class="order-actions">
+                                            <button class="btn btn-outline-primary btn-sm" 
+                                                    @onclick="() => ViewOrderDetails(order.Id)">
+                                                Детали заказа
+                                            </button>
+                                            @if (order.Status == "Delivered")
+                                            {
+                                                <button class="btn btn-outline-success btn-sm" 
+                                                        @onclick="() => LeaveReview(order.Id)">
+                                                    Оставить отзыв
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            
+            <!-- Адреса доставки -->
+            @if (activeTab == "addresses")
+            {
+                <div class="profile-content">
+                    <h3 class="content-title">
+                        <i class="fas fa-map-marker-alt me-2"></i>
+                        Адреса доставки
+                    </h3>
+                    
+                    <div class="addresses-section">
+                        <button class="btn btn-primary mb-3" @onclick="() => ShowAddAddressForm = true">
+                            <i class="fas fa-plus me-2"></i>
+                            Добавить адрес
+                        </button>
+                        
+                        @if (deliveryAddresses.Any())
+                        {
+                            <div class="addresses-list">
+                                @foreach (var address in deliveryAddresses)
+                                {
+                                    <div class="address-card">
+                                        <div class="address-content">
+                                            <h6 class="address-title">@address.Title</h6>
+                                            <p class="address-text">@address.FullAddress</p>
+                                        </div>
+                                        <div class="address-actions">
+                                            <button class="btn btn-outline-primary btn-sm" 
+                                                    @onclick="() => EditAddress(address)">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger btn-sm" 
+                                                    @onclick="() => DeleteAddress(address.Id)">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="empty-addresses">
+                                <i class="fas fa-map-marker-alt fa-3x text-muted mb-3"></i>
+                                <h4>Адреса доставки не добавлены</h4>
+                                <p class="text-muted">Добавьте адрес для быстрого оформления заказов</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            
+            <!-- Настройки -->
+            @if (activeTab == "settings")
+            {
+                <div class="profile-content">
+                    <h3 class="content-title">
+                        <i class="fas fa-cog me-2"></i>
+                        Настройки
+                    </h3>
+                    
+                    <div class="settings-section">
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h5>Уведомления</h5>
+                                <p>Получать уведомления о статусе заказов и акциях</p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" 
+                                           @bind="settings.Notifications" id="notifications">
+                                    <label class="form-check-label" for="notifications"></label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h5>Email рассылка</h5>
+                                <p>Получать информацию о новых товарах и специальных предложениях</p>
+                            </div>
+                            <div class="setting-control">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" 
+                                           @bind="settings.EmailNewsletter" id="emailNewsletter">
+                                    <label class="form-check-label" for="emailNewsletter"></label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h5>Двухфакторная аутентификация</h5>
+                                <p>Дополнительная защита вашего аккаунта</p>
+                            </div>
+                            <div class="setting-control">
+                                <button class="btn btn-outline-primary btn-sm">
+                                    Настроить
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <h5>Смена пароля</h5>
+                                <p>Изменить пароль для входа в аккаунт</p>
+                            </div>
+                            <div class="setting-control">
+                                <button class="btn btn-outline-warning btn-sm" @onclick="() => ShowChangePasswordForm = true">
+                                    Изменить
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button class="btn btn-primary" @onclick="SaveSettings">
+                                Сохранить настройки
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private UserDto? user;
+    private List<OrderDto>? orders;
+    private List<DeliveryAddress> deliveryAddresses = new();
+    private string activeTab = "profile";
+    private bool isUpdating = false;
+    private bool ShowAddAddressForm = false;
+    private bool ShowChangePasswordForm = false;
+    
+    private ProfileForm profileForm = new();
+    private UserSettings settings = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUserData();
+        await LoadOrders();
+        LoadDeliveryAddresses();
+        LoadSettings();
+    }
+    
+    private async Task LoadUserData()
+    {
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            user = await UserService.GetUserByIdAsync(userId);
+            
+            if (user != null)
+            {
+                profileForm.FirstName = user.FirstName;
+                profileForm.LastName = user.LastName;
+                profileForm.Email = user.Email;
+                profileForm.Phone = user.Phone ?? string.Empty;
+                profileForm.BirthDate = user.BirthDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки данных пользователя: {ex.Message}");
+        }
+    }
+    
+    private async Task LoadOrders()
+    {
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            orders = await OrderService.GetUserOrdersAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки заказов: {ex.Message}");
+        }
+    }
+    
+    private void LoadDeliveryAddresses()
+    {
+        // Временно создаем демо-адреса
+        deliveryAddresses = new List<DeliveryAddress>
+        {
+            new DeliveryAddress
+            {
+                Id = 1,
+                Title = "Дом",
+                FullAddress = "г. Москва, ул. Тверская, д. 1, кв. 10"
+            },
+            new DeliveryAddress
+            {
+                Id = 2,
+                Title = "Работа",
+                FullAddress = "г. Москва, ул. Арбат, д. 25, офис 15"
+            }
+        };
+    }
+    
+    private void LoadSettings()
+    {
+        settings = new UserSettings
+        {
+            Notifications = true,
+            EmailNewsletter = false
+        };
+    }
+    
+    private void SetActiveTab(string tab)
+    {
+        activeTab = tab;
+    }
+    
+    private async Task UpdateProfile()
+    {
+        isUpdating = true;
+        try
+        {
+            // Здесь будет обновление профиля
+            await Task.Delay(1000); // Имитация запроса
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка обновления профиля: {ex.Message}");
+        }
+        finally
+        {
+            isUpdating = false;
+        }
+    }
+    
+    private void ViewOrderDetails(int orderId)
+    {
+        Navigation.NavigateTo($"/order-success/{orderId}");
+    }
+    
+    private void LeaveReview(int orderId)
+    {
+        // Здесь будет логика для оставления отзыва
+    }
+    
+    private void EditAddress(DeliveryAddress address)
+    {
+        // Здесь будет логика для редактирования адреса
+    }
+    
+    private void DeleteAddress(int addressId)
+    {
+        deliveryAddresses.RemoveAll(a => a.Id == addressId);
+    }
+    
+    private void SaveSettings()
+    {
+        // Здесь будет сохранение настроек
+    }
+    
+    private string GetStatusText(string status)
+    {
+        return status switch
+        {
+            "Pending" => "В обработке",
+            "Confirmed" => "Подтвержден",
+            "Processing" => "Обрабатывается",
+            "Shipped" => "Отправлен",
+            "Delivered" => "Доставлен",
+            "Cancelled" => "Отменен",
+            _ => status
+        };
+    }
+    
+    private class ProfileForm
+    {
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string BirthDate { get; set; } = string.Empty;
+    }
+    
+    private class UserSettings
+    {
+        public bool Notifications { get; set; }
+        public bool EmailNewsletter { get; set; }
+    }
+    
+    private class DeliveryAddress
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string FullAddress { get; set; } = string.Empty;
+    }
+}
+
+<style>
+.section-title {
+    color: var(--dark-color);
+    margin-bottom: 30px;
+    font-size: 2.2rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.profile-sidebar {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 25px;
+    box-shadow: var(--shadow);
+    position: sticky;
+    top: 100px;
+}
+
+.user-info {
+    text-align: center;
+    margin-bottom: 30px;
+    padding-bottom: 25px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.user-avatar {
+    width: 80px;
+    height: 80px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 15px;
+}
+
+.user-avatar i {
+    font-size: 2rem;
+    color: white;
+}
+
+.user-name {
+    color: var(--dark-color);
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.user-email {
+    color: #666;
+    margin-bottom: 0;
+    font-size: 0.9rem;
+}
+
+.profile-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.nav-link {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    color: #666;
+    text-decoration: none;
+    border-radius: var(--border-radius);
+    transition: var(--transition);
+    font-weight: 500;
+}
+
+.nav-link:hover {
+    color: var(--primary-color);
+    background: rgb(230, 185, 24);
+    text-decoration: none;
+}
+
+.nav-link.active {
+    color: var(--primary-color);
+    background: var(--primary-color);
+    color: white;
+}
+
+.profile-content {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+}
+
+.content-title {
+    color: var(--dark-color);
+    margin-bottom: 25px;
+    font-size: 1.6rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.content-title i {
+    color: var(--primary-color);
+}
+
+.profile-form {
+    max-width: 600px;
+}
+
+.form-actions {
+    margin-top: 25px;
+    padding-top: 25px;
+    border-top: 1px solid #e9ecef;
+}
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.order-card {
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius);
+    padding: 20px;
+    transition: var(--transition);
+}
+
+.order-card:hover {
+    box-shadow: var(--shadow);
+}
+
+.order-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.order-number {
+    color: var(--dark-color);
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.order-date {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.status-badge {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-pending { background: #fff3cd; color: #856404; }
+.status-confirmed { background: #d1ecf1; color: #0c5460; }
+.status-processing { background: #cce5ff; color: #004085; }
+.status-shipped { background: #e2d9f3; color: #5a2d82; }
+.status-delivered { background: #d4edda; color: #155724; }
+.status-cancelled { background: #f8d7da; color: #721c24; }
+
+.order-items {
+    margin-bottom: 20px;
+}
+
+.order-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.order-item:last-child {
+    border-bottom: none;
+}
+
+.item-image {
+    width: 50px;
+    height: 50px;
+    border-radius: var(--border-radius);
+    object-fit: cover;
+}
+
+.item-details {
+    flex: 1;
+}
+
+.item-name {
+    font-weight: 600;
+    color: var(--dark-color);
+    margin-bottom: 3px;
+}
+
+.item-quantity {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.item-price {
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.more-items {
+    text-align: center;
+    padding: 10px;
+    color: #666;
+    font-style: italic;
+    background: rgb(230, 185, 24);
+    border-radius: var(--border-radius);
+    margin-top: 10px;
+}
+
+.order-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 15px;
+    border-top: 1px solid #e9ecef;
+}
+
+.order-total {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #666;
+}
+
+.total-amount {
+    color: var(--primary-color);
+    font-weight: 600;
+    font-size: 1.2rem;
+}
+
+.order-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.empty-orders,
+.empty-addresses {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.empty-orders i,
+.empty-addresses i {
+    color: #ddd;
+}
+
+.empty-orders h4,
+.empty-addresses h4 {
+    color: #666;
+    margin-bottom: 15px;
+}
+
+.empty-orders p,
+.empty-addresses p {
+    margin-bottom: 30px;
+}
+
+.addresses-section {
+    max-width: 600px;
+}
+
+.addresses-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.address-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius);
+    background: rgb(230, 185, 24);
+}
+
+.address-content {
+    flex: 1;
+}
+
+.address-title {
+    color: var(--dark-color);
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.address-text {
+    color: #666;
+    margin-bottom: 0;
+}
+
+.address-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.settings-section {
+    max-width: 600px;
+}
+
+.setting-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.setting-item:last-child {
+    border-bottom: none;
+}
+
+.setting-info {
+    flex: 1;
+    margin-right: 20px;
+}
+
+.setting-info h5 {
+    color: var(--dark-color);
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.setting-info p {
+    color: #666;
+    margin-bottom: 0;
+    font-size: 0.9rem;
+}
+
+.setting-control {
+    flex-shrink: 0;
+}
+
+@@media (max-width: 992px) {
+    .profile-sidebar {
+        position: static;
+        margin-bottom: 30px;
+    }
+    
+    .profile-content {
+        padding: 20px;
+    }
+}
+
+@@media (max-width: 768px) {
+    .order-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .order-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .order-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    
+    .address-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .address-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    
+    .setting-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+    
+    .setting-control {
+        width: 100%;
+    }
+}
+</style>

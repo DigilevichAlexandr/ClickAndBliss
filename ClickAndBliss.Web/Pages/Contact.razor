@@ -1,0 +1,560 @@
+@page "/contact"
+@inject NavigationManager Navigation
+
+<PageTitle>Контакты - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="section-title">Свяжитесь с нами</h1>
+            <p class="section-subtitle">
+                У вас есть вопросы? Мы всегда готовы помочь!
+            </p>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Контактная информация -->
+        <div class="col-lg-4">
+            <div class="contact-info">
+                <h3 class="info-title">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Контактная информация
+                </h3>
+                
+                <div class="contact-methods">
+                    <div class="contact-method">
+                        <div class="method-icon">
+                            <i class="fas fa-phone"></i>
+                        </div>
+                        <div class="method-content">
+                            <h5>Телефон</h5>
+                            <p>+7 (800) 123-45-67</p>
+                            <small>Бесплатно по России</small>
+                        </div>
+                    </div>
+                    
+                    <div class="contact-method">
+                        <div class="method-icon">
+                            <i class="fas fa-envelope"></i>
+                        </div>
+                        <div class="method-content">
+                            <h5>Email</h5>
+                            <p>support@clickandbliss.ru</p>
+                            <small>Ответим в течение 24 часов</small>
+                        </div>
+                    </div>
+                    
+                    <div class="contact-method">
+                        <div class="method-icon">
+                            <i class="fas fa-map-marker-alt"></i>
+                        </div>
+                        <div class="method-content">
+                            <h5>Адрес</h5>
+                            <p>г. Москва, ул. Тверская, д. 1</p>
+                            <small>Главный офис</small>
+                        </div>
+                    </div>
+                    
+                    <div class="contact-method">
+                        <div class="method-icon">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="method-content">
+                            <h5>Время работы</h5>
+                            <p>Пн-Пт: 9:00-18:00</p>
+                            <small>Сб-Вс: 10:00-16:00</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="social-links">
+                    <h5>Мы в социальных сетях</h5>
+                    <div class="social-icons">
+                        <a href="#" class="social-icon">
+                            <i class="fab fa-telegram"></i>
+                        </a>
+                        <a href="#" class="social-icon">
+                            <i class="fab fa-vk"></i>
+                        </a>
+                        <a href="#" class="social-icon">
+                            <i class="fab fa-instagram"></i>
+                        </a>
+                        <a href="#" class="social-icon">
+                            <i class="fab fa-youtube"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Форма обратной связи -->
+        <div class="col-lg-8">
+            <div class="contact-form">
+                <h3 class="form-title">
+                    <i class="fas fa-envelope me-2"></i>
+                    Напишите нам
+                </h3>
+                
+                <form @onsubmit="SubmitForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Имя *</label>
+                            <input type="text" class="form-control" @bind="contactForm.FirstName" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email *</label>
+                            <input type="email" class="form-control" @bind="contactForm.Email" required />
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Телефон</label>
+                            <input type="tel" class="form-control" @bind="contactForm.Phone" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Тема обращения *</label>
+                            <select class="form-select" @bind="contactForm.Subject" required>
+                                <option value="">Выберите тему</option>
+                                <option value="general">Общий вопрос</option>
+                                <option value="order">Вопрос по заказу</option>
+                                <option value="product">Вопрос по товару</option>
+                                <option value="delivery">Вопрос по доставке</option>
+                                <option value="payment">Вопрос по оплате</option>
+                                <option value="technical">Техническая поддержка</option>
+                                <option value="other">Другое</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Сообщение *</label>
+                        <textarea class="form-control" rows="5" @bind="contactForm.Message" 
+                                  placeholder="Опишите ваш вопрос или проблему..." required></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" @bind="contactForm.AgreeToTerms" id="agreeTerms" required>
+                            <label class="form-check-label" for="agreeTerms">
+                                Я согласен с <a href="#" class="terms-link">условиями обработки персональных данных</a>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary btn-lg" disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                <span>Отправка...</span>
+                            }
+                            else
+                            {
+                                <i class="fas fa-paper-plane me-2"></i>
+                                <span>Отправить сообщение</span>
+                            }
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- FAQ секция -->
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="faq-section">
+                <h3 class="faq-title">
+                    <i class="fas fa-question-circle me-2"></i>
+                    Часто задаваемые вопросы
+                </h3>
+                
+                <div class="faq-list">
+                    <div class="faq-item">
+                        <div class="faq-question" @onclick="() => ToggleFaq(0)">
+                            <h5>Как оформить заказ?</h5>
+                            <i class="fas fa-chevron-down @(expandedFaqs.Contains(0) ? "rotated" : "")"></i>
+                        </div>
+                        <div class="faq-answer @(expandedFaqs.Contains(0) ? "expanded" : "")">
+                            <p>Для оформления заказа добавьте товары в корзину, перейдите к оформлению заказа, заполните форму доставки и выберите способ оплаты. После подтверждения заказа мы отправим вам email с деталями.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="faq-item">
+                        <div class="faq-question" @onclick="() => ToggleFaq(1)">
+                            <h5>Какие способы доставки доступны?</h5>
+                            <i class="fas fa-chevron-down @(expandedFaqs.Contains(1) ? "rotated" : "")"></i>
+                        </div>
+                        <div class="faq-answer @(expandedFaqs.Contains(1) ? "expanded" : "")">
+                            <p>Мы предлагаем курьерскую доставку по адресу, самовывоз из нашего магазина и доставку почтой России. Стоимость и сроки доставки зависят от выбранного способа и вашего местоположения.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="faq-item">
+                        <div class="faq-question" @onclick="() => ToggleFaq(2)">
+                            <h5>Как оплатить заказ?</h5>
+                            <i class="fas fa-chevron-down @(expandedFaqs.Contains(2) ? "rotated" : "")"></i>
+                        </div>
+                        <div class="faq-answer @(expandedFaqs.Contains(2) ? "expanded" : "")">
+                            <p>Мы принимаем оплату картами Visa, Mastercard, Apple Pay, а также наличными при получении заказа. Все онлайн-платежи защищены современными технологиями безопасности.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="faq-item">
+                        <div class="faq-question" @onclick="() => ToggleFaq(3)">
+                            <h5>Можно ли вернуть товар?</h5>
+                            <i class="fas fa-chevron-down @(expandedFaqs.Contains(3) ? "rotated" : "")"></i>
+                        </div>
+                        <div class="faq-answer @(expandedFaqs.Contains(3) ? "expanded" : "")">
+                            <p>Да, в соответствии с законом о защите прав потребителей вы можете вернуть товар в течение 14 дней с момента покупки, если он не подошел по размеру, цвету или другим характеристикам.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="faq-item">
+                        <div class="faq-question" @onclick="() => ToggleFaq(4)">
+                            <h5>Есть ли гарантия на товары?</h5>
+                            <i class="fas fa-chevron-down @(expandedFaqs.Contains(4) ? "rotated" : "")"></i>
+                        </div>
+                        <div class="faq-answer @(expandedFaqs.Contains(4) ? "expanded" : "")">
+                            <p>Все товары имеют гарантию производителя. Срок гарантии зависит от типа товара и составляет от 1 года до 3 лет. Мы также предоставляем дополнительную поддержку по всем проданным товарам.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool isSubmitting = false;
+    private HashSet<int> expandedFaqs = new();
+    
+    private ContactForm contactForm = new();
+    
+    private async Task SubmitForm()
+    {
+        isSubmitting = true;
+        try
+        {
+            // Здесь будет отправка формы
+            await Task.Delay(2000); // Имитация отправки
+            
+            // Показываем сообщение об успехе
+            // В реальном приложении здесь будет уведомление
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка отправки формы: {ex.Message}");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+    
+    private void ToggleFaq(int index)
+    {
+        if (expandedFaqs.Contains(index))
+        {
+            expandedFaqs.Remove(index);
+        }
+        else
+        {
+            expandedFaqs.Add(index);
+        }
+    }
+    
+    private class ContactForm
+    {
+        public string FirstName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string Subject { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public bool AgreeToTerms { get; set; }
+    }
+}
+
+<style>
+.section-title {
+    color: var(--dark-color);
+    margin-bottom: 15px;
+    font-size: 2.2rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.section-subtitle {
+    color: #666;
+    text-align: center;
+    margin-bottom: 40px;
+    font-size: 1.1rem;
+}
+
+.contact-info {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+    height: fit-content;
+}
+
+.info-title {
+    color: var(--dark-color);
+    margin-bottom: 25px;
+    font-size: 1.4rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.info-title i {
+    color: var(--primary-color);
+}
+
+.contact-methods {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.contact-method {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.method-icon {
+    width: 50px;
+    height: 50px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.method-icon i {
+    color: white;
+    font-size: 1.2rem;
+}
+
+.method-content h5 {
+    color: var(--dark-color);
+    margin-bottom: 5px;
+    font-weight: 600;
+}
+
+.method-content p {
+    color: #666;
+    margin-bottom: 3px;
+    font-weight: 500;
+}
+
+.method-content small {
+    color: #999;
+    font-size: 0.85rem;
+}
+
+.social-links {
+    padding-top: 25px;
+    border-top: 1px solid #e9ecef;
+}
+
+.social-links h5 {
+    color: var(--dark-color);
+    margin-bottom: 15px;
+    font-weight: 600;
+}
+
+.social-icons {
+    display: flex;
+    gap: 15px;
+}
+
+.social-icon {
+    width: 45px;
+    height: 45px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    text-decoration: none;
+    transition: var(--transition);
+    font-size: 1.2rem;
+}
+
+.social-icon:hover {
+    background: var(--dark-color);
+    color: white;
+    transform: translateY(-2px);
+}
+
+.contact-form {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+}
+
+.form-title {
+    color: var(--dark-color);
+    margin-bottom: 25px;
+    font-size: 1.4rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.form-title i {
+    color: var(--primary-color);
+}
+
+.form-actions {
+    margin-top: 25px;
+    padding-top: 25px;
+    border-top: 1px solid #e9ecef;
+}
+
+.terms-link {
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.terms-link:hover {
+    text-decoration: underline;
+}
+
+.faq-section {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 40px;
+    box-shadow: var(--shadow);
+}
+
+.faq-title {
+    color: var(--dark-color);
+    margin-bottom: 30px;
+    font-size: 1.6rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--primary-color);
+    text-align: center;
+    justify-content: center;
+}
+
+.faq-title i {
+    color: var(--primary-color);
+}
+
+.faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.faq-item {
+    border: 1px solid #e9ecef;
+    border-radius: var(--border-radius);
+    overflow: hidden;
+}
+
+.faq-question {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    background: rgb(230, 185, 24);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.faq-question:hover {
+    background: #e9ecef;
+}
+
+.faq-question h5 {
+    color: var(--dark-color);
+    margin-bottom: 0;
+    font-weight: 600;
+}
+
+.faq-question i {
+    color: var(--primary-color);
+    transition: var(--transition);
+}
+
+.faq-question i.rotated {
+    transform: rotate(180deg);
+}
+
+.faq-answer {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+}
+
+.faq-answer.expanded {
+    max-height: 200px;
+}
+
+.faq-answer p {
+    padding: 20px;
+    margin-bottom: 0;
+    color: #666;
+    line-height: 1.6;
+    background: white;
+}
+
+@@media (max-width: 992px) {
+    .contact-info {
+        margin-bottom: 30px;
+    }
+    
+    .contact-form {
+        padding: 25px;
+    }
+    
+    .faq-section {
+        padding: 30px;
+    }
+}
+
+@@media (max-width: 768px) {
+    .section-title {
+        font-size: 1.8rem;
+    }
+    
+    .contact-method {
+        flex-direction: column;
+        text-align: center;
+        gap: 10px;
+    }
+    
+    .social-icons {
+        justify-content: center;
+    }
+    
+    .faq-question {
+        flex-direction: column;
+        text-align: center;
+        gap: 15px;
+    }
+    
+    .faq-question h5 {
+        text-align: center;
+    }
+}
+</style>

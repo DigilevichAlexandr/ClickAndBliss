@@ -1,0 +1,603 @@
+@page "/checkout"
+@using ClickAndBliss.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using ClickAndBliss.Application.Services
+@using ClickAndBliss.Application.DTOs
+@inject CartService CartService
+@inject CurrencyService CurrencyService
+@inject NavigationManager Navigation
+@attribute [Authorize]
+
+<PageTitle>Оформление заказа - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="section-title">Оформление заказа</h1>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- Форма оформления заказа -->
+            <div class="checkout-form">
+                <form @onsubmit="ProcessOrder">
+                    <!-- Информация о доставке -->
+                    <div class="form-section">
+                        <h3 class="section-header">
+                            <i class="fas fa-truck me-2"></i>
+                            Информация о доставке
+                        </h3>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Имя *</label>
+                                <input type="text" class="form-control" @bind="deliveryInfo.FirstName" required />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Фамилия *</label>
+                                <input type="text" class="form-control" @bind="deliveryInfo.LastName" required />
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Телефон *</label>
+                                <input type="tel" class="form-control" @bind="deliveryInfo.Phone" required />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" @bind="deliveryInfo.Email" required />
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Адрес доставки *</label>
+                            <input type="text" class="form-control" @bind="deliveryInfo.Address" required />
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Город *</label>
+                                <input type="text" class="form-control" @bind="deliveryInfo.City" required />
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Индекс *</label>
+                                <input type="text" class="form-control" @bind="deliveryInfo.PostalCode" required />
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Страна</label>
+                                <select class="form-select" @bind="deliveryInfo.Country">
+                                    <option value="Россия">Россия</option>
+                                    <option value="Казахстан">Казахстан</option>
+                                    <option value="Беларусь">Беларусь</option>
+                                    <option value="Другая">Другая</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Способ доставки -->
+                    <div class="form-section">
+                        <h3 class="section-header">
+                            <i class="fas fa-shipping-fast me-2"></i>
+                            Способ доставки
+                        </h3>
+                        
+                        <div class="delivery-options">
+                            <div class="form-check delivery-option">
+                                <input class="form-check-input" type="radio" name="deliveryMethod" 
+                                       id="courier" value="courier" @bind="selectedDeliveryMethod" checked>
+                                <label class="form-check-label" for="courier">
+                                    <div class="option-content">
+                                        <div class="option-header">
+                                            <strong>Курьерская доставка</strong>
+                                            <span class="option-price">300 ₽</span>
+                                        </div>
+                                        <div class="option-description">
+                                            Доставка курьером по адресу (1-2 дня)
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check delivery-option">
+                                <input class="form-check-input" type="radio" name="deliveryMethod" 
+                                       id="pickup" value="pickup" @bind="selectedDeliveryMethod">
+                                <label class="form-check-label" for="pickup">
+                                    <div class="option-content">
+                                        <div class="option-header">
+                                            <strong>Самовывоз</strong>
+                                            <span class="option-price free">Бесплатно</span>
+                                        </div>
+                                        <div class="option-description">
+                                            Заберите заказ из нашего магазина
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check delivery-option">
+                                <input class="form-check-input" type="radio" name="deliveryMethod" 
+                                       id="post" value="post" @bind="selectedDeliveryMethod">
+                                <label class="form-check-label" for="post">
+                                    <div class="option-content">
+                                        <div class="option-header">
+                                            <strong>Почта России</strong>
+                                            <span class="option-price">200 ₽</span>
+                                        </div>
+                                        <div class="option-description">
+                                            Доставка почтой по всей России (5-14 дней)
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Способ оплаты -->
+                    <div class="form-section">
+                        <h3 class="section-header">
+                            <i class="fas fa-credit-card me-2"></i>
+                            Способ оплаты
+                        </h3>
+                        
+                        <div class="payment-options">
+                            <div class="form-check payment-option">
+                                <input class="form-check-input" type="radio" name="paymentMethod" 
+                                       id="applePay" value="Apple Pay" @bind="selectedPaymentMethod" checked>
+                                <label class="form-check-label" for="applePay">
+                                    <div class="option-content">
+                                        <i class="fab fa-apple-pay payment-icon"></i>
+                                        <span>Apple Pay</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check payment-option">
+                                <input class="form-check-input" type="radio" name="paymentMethod" 
+                                       id="visa" value="Visa" @bind="selectedPaymentMethod">
+                                <label class="form-check-label" for="visa">
+                                    <div class="option-content">
+                                        <i class="fab fa-cc-visa payment-icon"></i>
+                                        <span>Visa</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check payment-option">
+                                <input class="form-check-input" type="radio" name="paymentMethod" 
+                                       id="mastercard" value="Mastercard" @bind="selectedPaymentMethod">
+                                <label class="form-check-label" for="mastercard">
+                                    <div class="option-content">
+                                        <i class="fab fa-cc-mastercard payment-icon"></i>
+                                        <span>Mastercard</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-check payment-option">
+                                <input class="form-check-input" type="radio" name="paymentMethod" 
+                                       id="cash" value="Наличные" @bind="selectedPaymentMethod">
+                                <label class="form-check-label" for="cash">
+                                    <div class="option-content">
+                                        <i class="fas fa-money-bill-wave payment-icon"></i>
+                                        <span>Наличные при получении</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Комментарий к заказу -->
+                    <div class="form-section">
+                        <h3 class="section-header">
+                            <i class="fas fa-comment me-2"></i>
+                            Комментарий к заказу
+                        </h3>
+                        
+                        <div class="mb-3">
+                            <textarea class="form-control" rows="3" @bind="orderComment" 
+                                      placeholder="Дополнительная информация о заказе (необязательно)"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- Кнопка оформления -->
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@isProcessing">
+                            @if (isProcessing)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                <span>Оформление заказа...</span>
+                            }
+                            else
+                            {
+                                <span>Оформить заказ</span>
+                            }
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <!-- Сводка заказа -->
+            <div class="order-summary">
+                <h3 class="summary-title">Сводка заказа</h3>
+                
+                @if (cartItems == null)
+                {
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Загрузка...</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="summary-items">
+                        @foreach (var item in cartItems)
+                        {
+                            <div class="summary-item">
+                                <div class="item-info">
+                                    <div class="item-name">@item.ProductName</div>
+                                    <div class="item-details">
+                                        @item.Quantity шт. × @CurrencyService.FormatPrice(item.UnitPrice, "RUB")
+                                    </div>
+                                </div>
+                                <div class="item-total">
+                                    @CurrencyService.FormatPrice(item.TotalPrice, "RUB")
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    
+                    <hr class="summary-divider" />
+                    
+                    <div class="summary-totals">
+                        <div class="summary-row">
+                            <span>Товары (@cartItems.Count):</span>
+                            <span>@CurrencyService.FormatPrice(cartTotal, "RUB")</span>
+                        </div>
+                        
+                        <div class="summary-row">
+                            <span>Доставка:</span>
+                            <span>@GetDeliveryCostText()</span>
+                        </div>
+                        
+                        @if (deliveryCost > 0)
+                        {
+                            <div class="summary-row">
+                                <span>Стоимость доставки:</span>
+                                <span>@CurrencyService.FormatPrice(deliveryCost, "RUB")</span>
+                            </div>
+                        }
+                        
+                        <hr class="summary-divider" />
+                        
+                        <div class="summary-row total">
+                            <span>Итого к оплате:</span>
+                            <span class="total-amount">@CurrencyService.FormatPrice(cartTotal + deliveryCost, "RUB")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<CartItemDto>? cartItems;
+    private decimal cartTotal;
+    private decimal deliveryCost;
+    private bool isProcessing = false;
+    
+    private string selectedDeliveryMethod = "courier";
+    private string selectedPaymentMethod = "Apple Pay";
+    private string orderComment = string.Empty;
+    
+    private DeliveryInfo deliveryInfo = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCart();
+        CalculateDeliveryCost();
+    }
+    
+    private async Task LoadCart()
+    {
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            cartItems = await CartService.GetCartItemsAsync(userId);
+            cartTotal = await CartService.GetCartTotalAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки корзины: {ex.Message}");
+        }
+    }
+    
+    private void CalculateDeliveryCost()
+    {
+        deliveryCost = selectedDeliveryMethod switch
+        {
+            "courier" => 300,
+            "pickup" => 0,
+            "post" => 200,
+            _ => 0
+        };
+    }
+    
+    private string GetDeliveryCostText()
+    {
+        return selectedDeliveryMethod switch
+        {
+            "pickup" => "Бесплатно",
+            _ => deliveryCost > 0 ? $"+{deliveryCost} ₽" : "Бесплатно"
+        };
+    }
+    
+    private async Task ProcessOrder()
+    {
+        if (cartItems == null || !cartItems.Any())
+        {
+            return;
+        }
+        
+        isProcessing = true;
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            
+            // Создаем заказ
+            var order = await CartService.CreateOrderFromCartAsync(userId, selectedPaymentMethod);
+            
+            // Перенаправляем на страницу успешного заказа
+            Navigation.NavigateTo($"/order-success/{order.Id}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка оформления заказа: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+    
+    private class DeliveryInfo
+    {
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string City { get; set; } = string.Empty;
+        public string PostalCode { get; set; } = string.Empty;
+        public string Country { get; set; } = "Россия";
+    }
+}
+
+<style>
+.checkout-form {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+    margin-bottom: 30px;
+}
+
+.form-section {
+    margin-bottom: 40px;
+}
+
+.section-header {
+    color: var(--dark-color);
+    margin-bottom: 25px;
+    font-size: 1.4rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.section-header i {
+    color: var(--primary-color);
+}
+
+.delivery-options,
+.payment-options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.delivery-option,
+.payment-option {
+    border: 2px solid #e9ecef;
+    border-radius: var(--border-radius);
+    padding: 20px;
+    transition: var(--transition);
+    cursor: pointer;
+}
+
+.delivery-option:hover,
+.payment-option:hover {
+    border-color: var(--primary-color);
+    background: rgb(230, 185, 24);
+}
+
+.delivery-option input:checked + label,
+.payment-option input:checked + label {
+    color: var(--primary-color);
+}
+
+.delivery-option input:checked + label .delivery-option,
+.payment-option input:checked + label .delivery-option {
+    border-color: var(--primary-color);
+    background: rgb(230, 185, 24);
+}
+
+.option-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.option-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.option-price {
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.option-price.free {
+    color: #28a745;
+}
+
+.option-description {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.payment-option .option-content {
+    flex-direction: row;
+    align-items: center;
+    gap: 15px;
+}
+
+.payment-icon {
+    font-size: 2rem;
+    color: var(--primary-color);
+}
+
+.form-actions {
+    margin-top: 30px;
+    padding-top: 30px;
+    border-top: 1px solid #e9ecef;
+}
+
+.order-summary {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 25px;
+    box-shadow: var(--shadow);
+    position: sticky;
+    top: 100px;
+}
+
+.summary-title {
+    color: var(--dark-color);
+    margin-bottom: 25px;
+    font-size: 1.4rem;
+    font-weight: 600;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.summary-items {
+    margin-bottom: 20px;
+}
+
+.summary-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.summary-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.item-info {
+    flex: 1;
+    margin-right: 15px;
+}
+
+.item-name {
+    font-weight: 600;
+    color: var(--dark-color);
+    margin-bottom: 5px;
+}
+
+.item-details {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+.item-total {
+    font-weight: 600;
+    color: var(--primary-color);
+    font-size: 1.1rem;
+}
+
+.summary-divider {
+    margin: 20px 0;
+    border-color: #e9ecef;
+}
+
+.summary-totals {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #666;
+}
+
+.summary-row.total {
+    font-weight: 600;
+    color: var(--dark-color);
+    font-size: 1.2rem;
+    margin-top: 10px;
+}
+
+.total-amount {
+    color: var(--primary-color);
+    font-size: 1.4rem;
+}
+
+@@media (max-width: 992px) {
+    .order-summary {
+        position: static;
+        margin-top: 30px;
+    }
+    
+    .checkout-form {
+        padding: 20px;
+    }
+    
+    .form-section {
+        margin-bottom: 30px;
+    }
+}
+
+@@media (max-width: 768px) {
+    .option-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .payment-option .option-content {
+        flex-direction: column;
+        text-align: center;
+    }
+}
+</style>

@@ -1,0 +1,103 @@
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">
+            <i class="fas fa-shopping-bag me-2"></i>
+            Click&Bliss
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                <i class="fas fa-home me-2"></i>
+                Главная
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/products">
+                <i class="fas fa-store me-2"></i>
+                Каталог
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/cart">
+                <i class="fas fa-shopping-cart me-2"></i>
+                Корзина
+                @if (cartItemCount > 0)
+                {
+                    <span class="badge bg-primary ms-2">@cartItemCount</span>
+                }
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/contact">
+                <i class="fas fa-envelope me-2"></i>
+                Контакты
+            </NavLink>
+        </div>
+        
+        @if (isAdmin)
+        {
+            <hr class="nav-divider" />
+            <div class="nav-item px-3">
+                <h6 class="nav-heading">Администрирование</h6>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/admin/products">
+                    <i class="fas fa-box me-2"></i>
+                    Товары
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/admin/users">
+                    <i class="fas fa-users me-2"></i>
+                    Пользователи
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/admin/orders">
+                    <i class="fas fa-list-alt me-2"></i>
+                    Заказы
+                </NavLink>
+            </div>
+        }
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private int cartItemCount = 0;
+    private bool isAdmin = false;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+    
+    protected override void OnInitialized()
+    {
+        // TODO: Загрузить количество товаров в корзине и права пользователя
+        LoadCartInfo();
+        CheckAdminRights();
+    }
+    
+    private void LoadCartInfo()
+    {
+        // Временная логика для демонстрации
+        cartItemCount = 2;
+    }
+    
+    private void CheckAdminRights()
+    {
+        // Временная логика для демонстрации
+        isAdmin = false;
+    }
+}

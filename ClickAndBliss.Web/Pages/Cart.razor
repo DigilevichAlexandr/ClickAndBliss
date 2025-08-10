@@ -1,0 +1,306 @@
+@page "/cart"
+@using ClickAndBliss.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using ClickAndBliss.Application.Services
+@using ClickAndBliss.Application.DTOs
+@inject CartService CartService
+@inject CurrencyService CurrencyService
+@inject NavigationManager Navigation
+@inject IUserService UserService
+@attribute [Authorize]
+
+<PageTitle>Корзина - Click&Bliss</PageTitle>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="section-title">Корзина покупок</h1>
+        </div>
+    </div>
+
+    @if (cartItems == null)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+    }
+    else if (!cartItems.Any())
+    {
+        <div class="text-center">
+            <div class="empty-cart">
+                <i class="fas fa-shopping-cart fa-4x text-muted mb-3"></i>
+                <h3>Ваша корзина пуста</h3>
+                <p class="text-muted">Добавьте товары в корзину для продолжения покупок</p>
+                <button class="btn btn-primary" @onclick="() => Navigation.NavigateTo('/products')">
+                    Перейти к товарам
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="cart-items">
+                    @foreach (var item in cartItems)
+                    {
+                        <div class="cart-item">
+                            <div class="row align-items-center">
+                                <div class="col-md-2">
+                                    <img src="@item.ProductImageUrl" alt="@item.ProductName" class="img-fluid rounded" />
+                                </div>
+                                <div class="col-md-4">
+                                    <h5 class="product-title">@item.ProductName</h5>
+                                    <p class="text-muted">Цена: @CurrencyService.FormatPrice(item.UnitPrice, "RUB")</p>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="quantity-controls">
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => UpdateQuantity(item.Id, item.Quantity - 1)">
+                                            <i class="fas fa-minus"></i>
+                                        </button>
+                                        <span class="quantity-display">@item.Quantity</span>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => UpdateQuantity(item.Id, item.Quantity + 1)">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <span class="total-price">@CurrencyService.FormatPrice(item.TotalPrice, "RUB")</span>
+                                </div>
+                                <div class="col-md-1">
+                                    <button class="btn btn-sm btn-danger" @onclick="() => RemoveItem(item.Id)">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="cart-summary">
+                    <h4>Итого</h4>
+                    <div class="summary-item">
+                        <span>Товары (@cartItems.Count):</span>
+                        <span>@CurrencyService.FormatPrice(cartTotal, "RUB")</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Доставка:</span>
+                        <span>Бесплатно</span>
+                    </div>
+                    <hr />
+                    <div class="summary-total">
+                        <span>К оплате:</span>
+                        <span class="total-amount">@CurrencyService.FormatPrice(cartTotal, "RUB")</span>
+                    </div>
+                    
+                    <div class="payment-methods mt-4">
+                        <h5>Способ оплаты</h5>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="applePay" value="Apple Pay" checked>
+                            <label class="form-check-label" for="applePay">
+                                <i class="fab fa-apple-pay"></i> Apple Pay
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="visa" value="Visa">
+                            <label class="form-check-label" for="visa">
+                                <i class="fab fa-cc-visa"></i> Visa
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary btn-lg w-100 mt-4" @onclick="Checkout" disabled="@isProcessing">
+                        @if (isProcessing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Обработка...</span>
+                        }
+                        else
+                        {
+                            <span>Оформить заказ</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<CartItemDto>? cartItems;
+    private decimal cartTotal;
+    private bool isProcessing = false;
+    private string selectedPaymentMethod = "Apple Pay";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCart();
+    }
+
+    private async Task LoadCart()
+    {
+        try
+        {
+            // В реальном приложении здесь нужно получить ID пользователя из аутентификации
+            var userId = 1; // Временно хардкодим для демонстрации
+            cartItems = await CartService.GetCartItemsAsync(userId);
+            cartTotal = await CartService.GetCartTotalAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки корзины: {ex.Message}");
+        }
+    }
+
+    private async Task UpdateQuantity(int cartItemId, int newQuantity)
+    {
+        if (newQuantity <= 0) return;
+
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            await CartService.UpdateCartItemQuantityAsync(userId, cartItemId, newQuantity);
+            await LoadCart();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка обновления количества: {ex.Message}");
+        }
+    }
+
+    private async Task RemoveItem(int cartItemId)
+    {
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            await CartService.RemoveFromCartAsync(userId, cartItemId);
+            await LoadCart();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка удаления товара: {ex.Message}");
+        }
+    }
+
+    private async Task Checkout()
+    {
+        if (cartItems == null || !cartItems.Any()) return;
+
+        isProcessing = true;
+        try
+        {
+            var userId = 1; // Временно хардкодим для демонстрации
+            var order = await CartService.CreateOrderFromCartAsync(userId, selectedPaymentMethod);
+            
+            // Перенаправляем на страницу успешного заказа
+            Navigation.NavigateTo($"/order-success/{order.Id}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка оформления заказа: {ex.Message}");
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}
+
+<style>
+.cart-item {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+}
+
+.cart-item:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+}
+
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.quantity-display {
+    font-weight: 600;
+    min-width: 30px;
+    text-align: center;
+}
+
+.total-price {
+    font-weight: 600;
+    color: var(--primary-color);
+    font-size: 1.1rem;
+}
+
+.cart-summary {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    position: sticky;
+    top: 100px;
+}
+
+.summary-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: #666;
+}
+
+.summary-total {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 1.2rem;
+    color: var(--dark-color);
+}
+
+.total-amount {
+    color: var(--primary-color);
+    font-size: 1.4rem;
+}
+
+.payment-methods .form-check {
+    margin-bottom: 15px;
+}
+
+.payment-methods .form-check-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 500;
+}
+
+.payment-methods .fab {
+    font-size: 1.5rem;
+}
+
+.empty-cart {
+    padding: 60px 20px;
+}
+
+.empty-cart i {
+    color: #ddd;
+}
+
+.empty-cart h3 {
+    color: #666;
+    margin-bottom: 15px;
+}
+
+.empty-cart p {
+    margin-bottom: 30px;
+}
+</style>

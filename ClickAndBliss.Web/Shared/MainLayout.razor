@@ -1,0 +1,86 @@
+@inherits LayoutComponentBase
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            <div class="currency-selector">
+                <select class="form-select form-select-sm" @bind="selectedCurrency" @onchange="HandleCurrencyChange">
+                    <option value="RUB">₽ RUB</option>
+                    <option value="USD">$ USD</option>
+                    <option value="EUR">€ EUR</option>
+                </select>
+            </div>
+            <div class="user-menu">
+                @if (isAuthenticated)
+                {
+                    <div class="dropdown">
+                        <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user me-2"></i>@userName
+                        </button>
+                        <ul class="dropdown-menu">
+                            @if (isAdmin)
+                            {
+                                <li><a class="dropdown-item" href="/admin/products">Управление товарами</a></li>
+                                <li><a class="dropdown-item" href="/admin/users">Управление пользователями</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                            }
+                            <li><a class="dropdown-item" href="/profile">Профиль</a></li>
+                            <li><a class="dropdown-item" href="/orders">Мои заказы</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" @onclick="Logout">Выйти</a></li>
+                        </ul>
+                    </div>
+                }
+                else
+                {
+                    <a href="/login" class="btn btn-outline-primary me-2">Войти</a>
+                    <a href="/register" class="btn btn-primary">Регистрация</a>
+                }
+            </div>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    private string selectedCurrency = "RUB";
+    private bool isAuthenticated = false;
+    private bool isAdmin = false;
+    private string userName = string.Empty;
+    
+    protected override void OnInitialized()
+    {
+        // TODO: Проверить аутентификацию пользователя
+        CheckAuthentication();
+    }
+    
+    private void CheckAuthentication()
+    {
+        // Временная логика для демонстрации
+        // В реальном приложении здесь должна быть проверка JWT токена
+        isAuthenticated = false;
+        isAdmin = false;
+        userName = string.Empty;
+    }
+    
+    private void HandleCurrencyChange()
+    {
+        // TODO: Реализовать конвертацию валют
+        Console.WriteLine($"Изменена валюта на: {selectedCurrency}");
+    }
+    
+    private void Logout()
+    {
+        // TODO: Реализовать выход из системы
+        isAuthenticated = false;
+        isAdmin = false;
+        userName = string.Empty;
+    }
+}

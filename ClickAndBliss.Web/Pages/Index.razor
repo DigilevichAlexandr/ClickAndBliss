@@ -1,0 +1,98 @@
+@page "/"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@inject IProductService ProductService
+@inject NavigationManager Navigation
+
+<PageTitle>Click&Bliss - Главная</PageTitle>
+
+<div class="hero-section">
+    <div class="container">
+        <div class="hero-content">
+            <h1 class="hero-title">Добро пожаловать в Click&Bliss</h1>
+            <p class="hero-subtitle">Откройте для себя мир стильных летних товаров</p>
+            <button class="btn btn-primary btn-lg" @onclick="() => Navigation.NavigateTo("/products")">
+                Смотреть все товары
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="section-title">Популярные товары</h2>
+        </div>
+    </div>
+    
+    @if (popularProducts == null)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            @foreach (var product in popularProducts)
+            {
+                <div class="col-md-4 mb-4">
+                    <div class="product-card">
+                        <div class="product-image">
+                            <img src="@product.ImageUrl" alt="@product.Name" class="img-fluid" />
+                        </div>
+                        <div class="product-info">
+                            <h5 class="product-title">@product.Name</h5>
+                            <p class="product-description">@product.Description</p>
+                            <div class="product-rating">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    if (i <= product.Rating)
+                                    {
+                                        <i class="fas fa-star text-warning"></i>
+                                    }
+                                    else
+                                    {
+                                        <i class="far fa-star text-muted"></i>
+                                    }
+                                }
+                                <span class="rating-count">(@product.RatingCount)</span>
+                            </div>
+                            <div class="product-price">
+                                <span class="price">@product.Price.ToString("C")</span>
+                                <span class="currency">@product.Currency</span>
+                            </div>
+                            <button class="btn btn-outline-primary w-100" @onclick="() => ViewProduct(product.Id)">
+                                Подробнее
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IEnumerable<ProductDto>? popularProducts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            popularProducts = await ProductService.GetPopularProductsAsync(6);
+        }
+        catch (Exception ex)
+        {
+            // В реальном приложении здесь должна быть обработка ошибок
+            Console.WriteLine($"Ошибка загрузки товаров: {ex.Message}");
+        }
+    }
+
+    private void ViewProduct(int productId)
+    {
+        Navigation.NavigateTo($"/product/{productId}");
+    }
+}

@@ -1,0 +1,91 @@
+@page "/login"
+@using ClickAndBliss.Application.DTOs
+@using ClickAndBliss.Application.Services
+@inject IUserService UserService
+@inject NavigationManager Navigation
+
+<PageTitle>Вход - Click&Bliss</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="text-center">Вход в систему</h3>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="mb-3">
+                            <label for="emailOrPhone" class="form-label">Email или номер телефона *</label>
+                            <InputText id="emailOrPhone" class="form-control" @bind="loginModel.EmailOrPhone" placeholder="Введите email или номер телефона" />
+                            <ValidationMessage For="@(() => loginModel.EmailOrPhone)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Пароль</label>
+                            <InputText type="password" id="password" class="form-control" @bind="loginModel.Password" />
+                            <ValidationMessage For="@(() => loginModel.Password)" />
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@isProcessing">
+                                @if (isProcessing)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <span>Вход...</span>
+                                }
+                                else
+                                {
+                                    <span>Войти</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                    
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger mt-3" role="alert">
+                            @errorMessage
+                        </div>
+                    }
+                    
+                    <div class="text-center mt-3">
+                        <p>Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginDto loginModel = new();
+    private bool isProcessing = false;
+    private string errorMessage = string.Empty;
+    
+    private async Task HandleLogin()
+    {
+        isProcessing = true;
+        errorMessage = string.Empty;
+        
+        try
+        {
+            var token = await UserService.LoginUserAsync(loginModel);
+            // В реальном приложении здесь сохраняем токен в localStorage или cookies
+            Console.WriteLine($"Получен токен: {token}");
+            
+            // Перенаправляем на главную страницу
+            Navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка входа: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

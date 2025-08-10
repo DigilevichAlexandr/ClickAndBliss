@@ -1,0 +1,313 @@
+@using ClickAndBliss.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject CurrencyService CurrencyService
+@inject CartService CartService
+@inject NavigationManager Navigation
+
+<nav class="navbar navbar-expand-lg">
+    <div class="container">
+        <a class="navbar-brand" href="/">
+            <i class="fas fa-sun me-2"></i>
+            Click&Bliss
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="/">Главная</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/products">Товары</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/about">О нас</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/contact">Контакты</a>
+                </li>
+            </ul>
+
+            <div class="navbar-nav ms-auto d-flex align-items-center">
+                <!-- Currency Selector -->
+                <div class="currency-selector-container me-3">
+                    <select class="currency-selector" @onchange="OnCurrencyChanged">
+                        @foreach (var currency in CurrencyService.GetAvailableCurrencies())
+                        {
+                            var isSelected = currency == CurrencyService.CurrentCurrency;
+                            <option value="@currency" selected="@isSelected">
+                                @CurrencyService.GetCurrencySymbol(currency)
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Search -->
+                <div class="search-container me-3">
+                    <input type="text" class="search-input" placeholder="Поиск товаров..." @bind="searchTerm" @onkeypress="OnSearchKeyPress" />
+                    <button class="search-button" @onclick="PerformSearch">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+
+                <!-- Cart -->
+                <a href="/cart" class="cart-icon me-3">
+                    <i class="fas fa-shopping-cart"></i>
+                    @if (cartItemCount > 0)
+                    {
+                        <span class="cart-badge">@cartItemCount</span>
+                    }
+                </a>
+
+                <!-- Authentication -->
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="dropdown">
+                            <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-user me-2"></i>
+                                @context.User.Identity?.Name
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="/profile">Профиль</a></li>
+                                <li><a class="dropdown-item" href="/orders">Мои заказы</a></li>
+                                <AuthorizeView Roles="Admin">
+                                    <Authorized Context="adminContext">
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item" href="/admin/products">Управление товарами</a></li>
+                                        <li><a class="dropdown-item" href="/admin/users">Управление пользователями</a></li>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="/logout">Выход</a></li>
+                            </ul>
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <div class="d-flex gap-2">
+                            <a href="/login" class="btn btn-outline-primary">Войти</a>
+                            <a href="/register" class="btn btn-primary">Регистрация</a>
+                        </div>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    </div>
+</nav>
+
+@code {
+    private string searchTerm = string.Empty;
+    private int cartItemCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCartCount();
+        CurrencyService.OnCurrencyChanged += async () => await LoadCartCount();
+    }
+
+    private async Task LoadCartCount()
+    {
+        try
+        {
+            // В реальном приложении здесь нужно получить ID пользователя из аутентификации
+            var userId = 1; // Временное решение для демонстрации
+            var cartItems = await CartService.GetCartItemsAsync(userId);
+            cartItemCount = cartItems.Count;
+            StateHasChanged();
+        }
+        catch
+        {
+            cartItemCount = 0;
+        }
+    }
+
+    private void OnCurrencyChanged(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is string currency)
+        {
+            CurrencyService.SetCurrency(currency);
+        }
+    }
+
+    private void OnSearchKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            PerformSearch();
+        }
+    }
+
+    private void PerformSearch()
+    {
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            Navigation.NavigateTo($"/products?search={Uri.EscapeDataString(searchTerm)}");
+        }
+    }
+}
+
+<style>
+.navbar {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.navbar-brand {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--primary-color) !important;
+    text-decoration: none;
+}
+
+.navbar-nav .nav-link {
+    color: var(--dark-color) !important;
+    font-weight: 500;
+    margin: 0 10px;
+    transition: var(--transition);
+    position: relative;
+}
+
+.navbar-nav .nav-link::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    width: 0;
+    height: 2px;
+    background: var(--primary-color);
+    transition: var(--transition);
+    transform: translateX(-50%);
+}
+
+.navbar-nav .nav-link:hover::after {
+    width: 100%;
+}
+
+.currency-selector-container {
+    position: relative;
+}
+
+.currency-selector {
+    background: var(--accent-color);
+    border: none;
+    border-radius: var(--border-radius);
+    padding: 8px 12px;
+    font-weight: 600;
+    color: var(--dark-color);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.currency-selector:hover {
+    background: #ffd93d;
+    transform: translateY(-1px);
+}
+
+.search-container {
+    position: relative;
+    width: 250px;
+}
+
+.search-input {
+    width: 100%;
+    padding: 10px 45px 10px 15px;
+    border: none;
+    border-radius: 25px;
+    font-size: 0.9rem;
+    box-shadow: var(--shadow);
+    transition: var(--transition);
+}
+
+.search-input:focus {
+    outline: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
+}
+
+.search-button {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--primary-color);
+    border: none;
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+    color: white;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.search-button:hover {
+    background: var(--secondary-color);
+    transform: translateY(-50%) scale(1.1);
+}
+
+.cart-icon {
+    position: relative;
+    color: var(--primary-color);
+    font-size: 1.3rem;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.cart-icon:hover {
+    color: var(--secondary-color);
+    transform: scale(1.1);
+}
+
+.cart-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background: var(--danger-color);
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.dropdown-menu {
+    border: none;
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow);
+    padding: 10px 0;
+}
+
+.dropdown-item {
+    padding: 8px 20px;
+    transition: var(--transition);
+}
+
+.dropdown-item:hover {
+    background: var(--light-color);
+    color: var(--primary-color);
+}
+
+@@media (max-width: 992px) {
+    .search-container {
+        width: 100%;
+        margin: 15px 0;
+    }
+    
+    .currency-selector-container {
+        margin: 10px 0;
+    }
+    
+    .navbar-nav {
+        margin-top: 15px;
+    }
+}
+</style>
